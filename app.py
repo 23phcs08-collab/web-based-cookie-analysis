@@ -1,8 +1,10 @@
-from flask import Flask, render_template, request, redirect, url_for, make_response
+import os
 import secrets
-from urllib.parse import urlparse
-
 import requests
+
+from flask import Flask, render_template, request, redirect, url_for, make_response
+from urllib.parse import urlparse
+from dotenv import load_dotenv
 
 from cookie_parser import parse_cookie_string
 from validators import validate_cookie_record
@@ -11,15 +13,35 @@ from pattern_detector import run_all_pattern_checks
 from report import build_summary
 from insights import generate_insights
 
-app = Flask(__name__)
-app.secret_key = secrets.token_hex(16)
+load_dotenv()
 
-# Demo user store
+app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+
+if not app.secret_key:
+    raise RuntimeError("FLASK_SECRET_KEY is missing from .env")
+
 USERS = {
-    "admin": "cyberlab2026",
-    "student": "python123",
+    os.getenv("ADMIN_USERNAME"): os.getenv("ADMIN_PASSWORD"),
+    os.getenv("STUDENT_USERNAME"): os.getenv("STUDENT_PASSWORD"),
 }
 
+if not all(USERS.values()) or None in USERS:
+    raise RuntimeError("Login credentials are missing from .env")
+
+SESSION_COOKIE_NAME = "session_id"
+
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+USERS = {
+    os.getenv("ADMIN_USERNAME"): os.getenv("ADMIN_PASSWORD"),
+    os.getenv("STUDENT_USERNAME"): os.getenv("STUDENT_PASSWORD"),
+}
+if not all(USERS.values()) or None in USERS:
+    raise RuntimeError("Login credentials are missing from .env")
 SESSION_COOKIE_NAME = "session_id"
 
 
@@ -182,4 +204,4 @@ def logout():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
