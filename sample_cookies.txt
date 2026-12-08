@@ -1,0 +1,8 @@
+session_id=abc123; Domain=example.com; Path=/; Secure; HttpOnly; SameSite=Lax
+auth_token=xyz789; Domain=example.com; Path=/; SameSite=None
+cart_id=98asd7; Path=/; Expires=Wed, 09 Jun 2027 10:18:14 GMT
+tracking=99f8c2; Domain=.example.com; Path=/; Secure
+remember_me=true; Path=/; HttpOnly
+csrf_token=ff32aa; Domain=example.com; Path=/; Secure; HttpOnly; SameSite=Strict
+=brokenvalue; Domain=example.com
+lang=en-us; Path=/

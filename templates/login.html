@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>auth.session — login required</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <main class="stage">
+    <div class="window" role="region" aria-label="Login terminal">
+      <div class="window-bar">
+        <div class="dots">
+          <span class="dot dot-a"></span>
+          <span class="dot dot-b"></span>
+          <span class="dot dot-c"></span>
+        </div>
+        <div class="window-title">auth.session &mdash; login required</div>
+        <div class="window-flag">TLS</div>
+      </div>
+
+      <div class="window-body">
+        <p class="eyebrow">cookie-security-lab &rarr; ui</p>
+        <h1>Sign in to continue</h1>
+        <p class="lede">Authenticate to receive a session cookie. Every login on this page issues a real <code>Set-Cookie</code> header you can inspect on the next screen.</p>
+
+        {% if error %}
+        <div class="alert" role="alert">
+          <span class="alert-icon">!</span>
+          <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('login') }}" class="form">
+          <label class="field">
+            <span class="field-label"><span class="prompt">$</span> username</span>
+            <input type="text" name="username" autocomplete="username" placeholder="student" required autofocus>
+          </label>
+
+          <label class="field">
+            <span class="field-label"><span class="prompt">$</span> password</span>
+            <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required>
+          </label>
+
+          <button type="submit" class="submit">
+            Authenticate
+            <span class="submit-glyph">&rarr;</span>
+          </button>
+        </form>
+
+        
+
+        
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>

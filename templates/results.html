@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cookie Analysis Results</title>
+    <style>
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #999;
+            padding: 6px 10px;
+            text-align: left;
+            vertical-align: top;
+            font-size: 14px;
+        }
+        th {
+            background-color: #eee;
+        }
+        .risk-SAFE   { color: green;  font-weight: bold; }
+        .risk-LOW    { color: #999900; font-weight: bold; }
+        .risk-MEDIUM { color: orange; font-weight: bold; }
+        .risk-HIGH   { color: red;    font-weight: bold; }
+        .issues-list {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .no-cookies {
+            color: #555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Cookie Analysis Results</h1>
+
+    <p>
+        <strong>URL:</strong> {{ url }}<br>
+        <strong>Status code:</strong> {{ status }}<br>
+        <strong>Checked at:</strong> {{ time }}
+    </p>
+
+    <hr>
+
+    {% if cookies %}
+
+        <p><strong>{{ cookies|length }}</strong> cookie{{ '' if cookies|length == 1 else 's' }} found.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Value</th>
+                    <th>Domain</th>
+                    <th>Path</th>
+                    <th>Secure</th>
+                    <th>HttpOnly</th>
+                    <th>SameSite</th>
+                    <th>Expires</th>
+                    <th>Risk</th>
+                    <th>Issues</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cookie in cookies %}
+                <tr>
+                    <td>{{ cookie.name }}</td>
+                    <td style="max-width: 180px; word-break: break-all;">{{ cookie.value }}</td>
+                    <td>{{ cookie.domain }}</td>
+                    <td>{{ cookie.path }}</td>
+                    <td>{{ 'Yes' if cookie.secure else 'No' }}</td>
+                    <td>{{ 'Yes' if cookie.httponly else 'No' }}</td>
+                    <td>{{ cookie.samesite }}</td>
+                    <td>{{ cookie.expires if cookie.expires else '-' }}</td>
+                    <td class="risk-{{ cookie.risk }}">{{ cookie.risk }}</td>
+                    <td>
+                        {% if cookie.issues %}
+                        <ul class="issues-list">
+                            {% for issue in cookie.issues %}
+                            <li>{{ issue }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        None
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    {% else %}
+        <p class="no-cookies">This site did not set any cookies.</p>
+    {% endif %}
+
+    <br>
+
+    <a href="{{ url_for('dashboard') }}">&larr; Back to dashboard</a>
+
+</body>
+</html>

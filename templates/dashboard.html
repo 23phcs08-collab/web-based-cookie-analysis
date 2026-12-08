@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>dashboard — session inspected</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <main class="stage">
+    <div class="window window-wide" role="region" aria-label="Session dashboard">
+      <div class="window-bar">
+        <div class="dots">
+          <span class="dot dot-a"></span>
+          <span class="dot dot-b"></span>
+          <span class="dot dot-c"></span>
+        </div>
+        <div class="window-title">dashboard &mdash; session inspected</div>
+        <div class="nav-cluster">
+          <a href="{{ url_for('scan') }}" class="logout-btn nav-link">scan a url</a>
+          <form method="POST" action="{{ url_for('logout') }}" class="logout-form">
+            <button type="submit" class="logout-btn">log out</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="window-body">
+        <p class="eyebrow">cookie-security-lab ; live capture</p>
+        <h1>You're authenticated</h1>
+
+        <div class="raw-block">
+          <span class="raw-label">Set-Cookie</span>
+          <code>{{ raw_line }}</code>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <h2>Parsed record</h2>
+            <table class="kv">
+              <tbody>
+                {% for key, value in record.items() %}
+                {% if key != 'raw' %}
+                <tr>
+                  <td class="k">{{ key }}</td>
+                  <td class="v">{{ value }}</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Validation</h2>
+            <div class="status {{ 'status-ok' if is_valid else 'status-bad' }}">
+              <span class="status-dot"></span>
+              {{ 'Valid record' if is_valid else 'Invalid record' }}
+            </div>
+            <p class="reason">{{ reason }}</p>
+
+            <h2 class="mt">Flags at a glance</h2>
+            <ul class="flags">
+              <li class="{{ 'flag-ok' if record.secure else 'flag-warn' }}">
+                Secure &mdash; {{ 'set' if record.secure else 'not set' }}
+              </li>
+              <li class="{{ 'flag-ok' if record.httponly else 'flag-warn' }}">
+                HttpOnly &mdash; {{ 'set' if record.httponly else 'not set' }}
+              </li>
+              <li class="{{ 'flag-ok' if record.samesite else 'flag-warn' }}">
+                SameSite &mdash; {{ record.samesite if record.samesite else 'not set' }}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>

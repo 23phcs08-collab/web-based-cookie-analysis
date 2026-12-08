@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>scan — inspect a site's cookies</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <main class="stage">
+    <div class="window window-wide" role="region" aria-label="URL cookie scanner">
+
+      <div class="window-bar">
+        <div class="dots">
+          <span class="dot dot-a"></span>
+          <span class="dot dot-b"></span>
+          <span class="dot dot-c"></span>
+        </div>
+        <div class="window-title">scan &mdash; inspect a site's cookies</div>
+        <a href="{{ url_for('dashboard') }}" class="logout-btn nav-link">back to dashboard</a>
+      </div>
+
+      <div class="window-body">
+
+        <p class="eyebrow">cookie-security-lab / url scan</p>
+        <h1>Check any site's cookies</h1>
+
+        {% if fetch_error %}
+        <div class="alert" role="alert">
+          <span class="alert-icon">!</span>
+          <span>{{ fetch_error }}</span>
+        </div>
+        {% endif %}
+
+        <!-- URL SCANNER -->
+        <form method="POST" action="{{ url_for('scan') }}" class="form scan-form">
+          <label class="field">
+            <span class="field-label"><span class="prompt">$</span> url</span>
+            <input
+              type="text"
+              name="url"
+              placeholder="https://example.com"
+              value="{{ target_url }}"
+              required
+            >
+          </label>
+
+          <button type="submit" class="submit">
+            Scan
+            <span class="submit-glyph">&rarr;</span>
+          </button>
+        </form>
+
+        {% if results %}
+
+        <!-- OVERALL SCAN SUMMARY -->
+        <div class="scan-summary">
+          Found <strong>{{ results|length }}</strong>
+          cookie{{ '' if results|length == 1 else 's' }}
+          on <code>{{ target_url }}</code>
+        </div>
+
+        {% set high_count = results|selectattr('risk.level', 'equalto', 'high')|list|length %}
+        {% set medium_count = results|selectattr('risk.level', 'equalto', 'medium')|list|length %}
+        {% set low_count = results|selectattr('risk.level', 'equalto', 'low')|list|length %}
+
+        <div class="risk-summary-row">
+          <span class="risk-pill risk-pill-high">{{ high_count }} high</span>
+          <span class="risk-pill risk-pill-medium">{{ medium_count }} medium</span>
+          <span class="risk-pill risk-pill-low">{{ low_count }} low</span>
+        </div>
+
+        <!-- PHASE 1: COOKIE PARSING, VALIDATION AND RISK CLASSIFICATION -->
+        {% for item in results %}
+
+        <div class="raw-block scan-raw">
+          <span class="raw-label">Set-Cookie #{{ loop.index }}</span>
+          <code>{{ item.raw_line }}</code>
+        </div>
+
+        <div class="risk-banner risk-{{ item.risk.level }}">
+          <span class="risk-badge risk-badge-{{ item.risk.level }}">
+            {{ item.risk.level }} risk
+          </span>
+          <span class="risk-score">score {{ item.risk.score }}/6</span>
+        </div>
+
+        <div class="grid scan-grid">
+
+          <div class="card">
+            <h2>Parsed record</h2>
+
+            <table class="kv">
+              <tbody>
+                {% for key, value in item.record.items() %}
+                {% if key != 'raw' %}
+                <tr>
+                  <td class="k">{{ key }}</td>
+                  <td class="v">{{ value }}</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Validation</h2>
+
+            <div class="status {{ 'status-ok' if item.is_valid else 'status-bad' }}">
+              <span class="status-dot"></span>
+              {{ 'Valid record' if item.is_valid else 'Invalid record' }}
+            </div>
+
+            <p class="reason">{{ item.reason }}</p>
+
+            <h2 class="mt">Flags at a glance</h2>
+
+            <ul class="flags">
+              <li class="{{ 'flag-ok' if item.record.secure else 'flag-warn' }}">
+                Secure &mdash;
+                {{ 'set' if item.record.secure else 'not set' }}
+              </li>
+
+              <li class="{{ 'flag-ok' if item.record.httponly else 'flag-warn' }}">
+                HttpOnly &mdash;
+                {{ 'set' if item.record.httponly else 'not set' }}
+              </li>
+
+              <li class="{{ 'flag-ok' if item.record.samesite else 'flag-warn' }}">
+                SameSite &mdash;
+                {{ item.record.samesite if item.record.samesite else 'not set' }}
+              </li>
+            </ul>
+
+            <h2 class="mt">Why this risk level</h2>
+
+            <ul class="risk-reasons">
+              {% for r in item.risk.reasons %}
+              <li>{{ r }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+        </div>
+        {% endfor %}
+
+        <!-- PHASE 2: PATTERN DETECTION -->
+        {% if patterns %}
+
+        <div class="raw-block scan-raw">
+          <span class="raw-label">
+             Pattern Detection
+          </span>
+        </div>
+
+        <div class="grid scan-grid">
+
+          <div class="card">
+            <h2>Repeated cookie names</h2>
+
+            {% if patterns.duplicate_names %}
+            <ul class="risk-reasons">
+              {% for d in patterns.duplicate_names %}
+              <li>'{{ d.name }}' appears {{ d.count }} times</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="reason">None found.</p>
+            {% endif %}
+
+            <h2 class="mt">High-risk clusters by domain</h2>
+
+            {% if patterns.high_risk_clusters %}
+            <ul class="risk-reasons">
+              {% for c in patterns.high_risk_clusters %}
+              <li>
+                {{ c.domain }}:
+                {{ c.high_risk_count }} high-risk cookies
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="reason">None found.</p>
+            {% endif %}
+          </div>
+
+          <div class="card">
+            <h2>Unusual individual entries</h2>
+
+            {% if patterns.unusual_entries %}
+            <ul class="risk-reasons">
+              {% for u in patterns.unusual_entries %}
+              <li>'{{ u.name }}': {{ u.issue }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="reason">None found.</p>
+            {% endif %}
+          </div>
+
+        </div>
+        {% endif %}
+
+        <!-- PHASE 3: DATA ANALYSIS AND REPRESENTATION -->
+        {% if summary %}
+
+        <div class="raw-block scan-raw">
+          <span class="raw-label">
+             Data Analysis &amp; Representation
+          </span>
+        </div>
+
+        <div class="grid scan-grid">
+
+          <div class="card">
+            <h2>Totals</h2>
+
+            <table class="kv">
+              <tbody>
+                <tr>
+                  <td class="k">Cookies analyzed</td>
+                  <td class="v">{{ summary.total_cookies }}</td>
+                </tr>
+
+                <tr>
+                  <td class="k">Distinct domains</td>
+                  <td class="v">{{ summary.domain_count }}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <h2 class="mt">Frequency of missing protections</h2>
+
+            <table class="kv">
+              <tbody>
+                {% for key, count in summary.flag_frequency.counts.items() %}
+                <tr>
+                  <td class="k">{{ key.replace('_', ' ') }}</td>
+                  <td class="v">
+                    {{ count }}/{{ summary.flag_frequency.total }}
+                    ({{ summary.flag_frequency.percentages[key] }}%)
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Simple trends</h2>
+
+            {% if summary.most_missing_protection %}
+            <p class="reason">
+              Most commonly missing:
+              <strong style="color:var(--text)">
+                {{ summary.most_missing_protection }}
+              </strong>
+            </p>
+            {% endif %}
+
+            {% if summary.riskiest_domain %}
+            <p class="reason">
+              Highest-risk domain:
+              <strong style="color:var(--text)">
+                {{ summary.riskiest_domain }}
+              </strong>
+              ({{ summary.riskiest_domain_high_count }} high-risk cookies)
+            </p>
+            {% endif %}
+
+            <h2 class="mt">Cookie table</h2>
+
+            <table class="kv">
+              <tbody>
+                {% for item in results %}
+                <tr>
+                  <td class="k">
+                    {{ item.record.name or '(unnamed)' }}
+                  </td>
+                  <td class="v">
+                    {{ item.risk.level|upper }}
+                    ({{ item.risk.score }}/6)
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+        {% endif %}
+
+        
+        {% if security_insights %}
+
+        <div class="raw-block scan-raw">
+          <span class="raw-label">
+             Security Insights &amp; Recommendations
+          </span>
+        </div>
+
+        <div class="grid scan-grid">
+<!-- Potential Risks and Anomalies -->
+<div class="card">
+  <h2>Potential Risks &amp; Anomalies</h2>
+
+  <ul class="risk-reasons">
+    {% for item in results %}
+      {% if item.risk.level == 'high' %}
+      <li>
+        <strong>HIGH RISK:</strong>
+        {{ item.record.name or '(unnamed cookie)' }}
+        — requires priority review.
+      </li>
+      {% endif %}
+
+      {% if not item.record.secure %}
+      <li>
+        <strong>Missing Secure:</strong>
+        {{ item.record.name or '(unnamed cookie)' }}
+        — cookie may be sent over an unencrypted connection.
+      </li>
+      {% endif %}
+
+      {% if not item.record.httponly %}
+      <li>
+        <strong>Missing HttpOnly:</strong>
+        {{ item.record.name or '(unnamed cookie)' }}
+        — JavaScript may be able to access this cookie.
+      </li>
+      {% endif %}
+
+      {% if not item.record.samesite or item.record.samesite|lower == 'none' %}
+      <li>
+        <strong>SameSite concern:</strong>
+        {{ item.record.name or '(unnamed cookie)' }}
+        — review cross-site request protection.
+      </li>
+      {% endif %}
+    {% endfor %}
+
+    {% if not results %}
+    <li>No cookie results are available to inspect.</li>
+    {% endif %}
+  </ul>
+</div>
+          <!-- SECURITY OVERVIEW -->
+          <div class="card">
+            <h2>Security Overview</h2>
+
+            <table class="kv">
+              <tbody>
+                <tr>
+                  <td class="k">Total cookies</td>
+                  <td class="v">
+                    {{ security_insights.total_cookies }}
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="k">High risk</td>
+                  <td class="v">
+                    {{ security_insights.high_risk }}
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="k">Medium risk</td>
+                  <td class="v">
+                    {{ security_insights.medium_risk }}
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="k">Low risk</td>
+                  <td class="v">
+                    {{ security_insights.low_risk }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <h2 class="mt">Security Insights</h2>
+
+            {% if security_insights.insights %}
+            <ul class="risk-reasons">
+              {% for insight in security_insights.insights %}
+              <li>{{ insight }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="reason">No additional insights are available.</p>
+            {% endif %}
+          </div>
+
+          <!-- RECOMMENDATIONS AND WORKFLOW -->
+          <div class="card">
+            <h2>Recommended Actions</h2>
+
+            {% if security_insights.recommendations %}
+            <ul class="risk-reasons">
+              {% for recommendation in security_insights.recommendations %}
+              <li>{{ recommendation }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="reason">
+              No recommendations are available for this scan.
+            </p>
+            {% endif %}
+
+            <h2 class="mt">Analysis Workflow</h2>
+
+            <ul class="risk-reasons">
+              <li>Input: cookie data collected from the target URL.</li>
+              <li>Processing: parse and validate cookie attributes.</li>
+              <li>Analysis: classify risks and detect patterns.</li>
+              <li>Representation: summarize results and identify trends.</li>
+              <li>Output: security insights and recommended actions.</li>
+            </ul>
+          </div>
+
+        </div>
+        {% endif %}
+
+        {% endif %}
+
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>
